@@ -832,7 +832,7 @@ def run_plane_filter(ds, nc_path, plot_path):
     return good_ds, outlier_ds, bounds_ds
 
 
-data_path = "T:\ECO\EOServer\data\insitu\hypernets\post_processing_qc\meteor_reprocessing\JAES_2026-05-06_present_None_None.nc"
+data_path = r"\mnt\t\data\insitu\hypernets\post_processing_qc\meteor_reprocessing\JAES_2026-05-06_present_None_None.nc"
 print('starting to open dataset')
 ds = xr.open_dataset(data_path)
 irr_ds = pd.read_csv(data_path.replace("_None_None.nc", "_irradiance_analysis.csv"))
@@ -870,9 +870,9 @@ ds = ds.assign_coords(
     irr_id=("time", nearest_ids)
 )
 
-bounds_folder = r"T:\ECO\EOServer\data\insitu\hypernets\post_processing_qc\meteor_reprocessing\bounds"
-plots_folder = r"T:\ECO\EOServer\data\insitu\hypernets\post_processing_qc\meteor_reprocessing\plots"
-data_folder = r"T:\ECO\EOServer\data\insitu\hypernets\post_processing_qc\meteor_reprocessing\data"
+bounds_folder = r"\mnt\t\data\insitu\hypernets\post_processing_qc\meteor_reprocessing\bounds"
+plots_folder = r"\mnt\t\data\insitu\hypernets\post_processing_qc\meteor_reprocessing\plots"
+data_folder = r"\mnt\t\data\insitu\hypernets\post_processing_qc\meteor_reprocessing\data"
 if not os.path.exists(bounds_folder):
     os.makedirs(bounds_folder)
 if not os.path.exists(plots_folder):
