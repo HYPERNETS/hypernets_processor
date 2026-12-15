@@ -38,6 +38,59 @@ RAA_NAMES = [
 ]
 
 
+def plot_ndvi_timeseries(times, ndvi, vza, plot_path):
+        # mask = np.where((self.radiance[' vza'] > 8) &
+        #               (self.radiance[' vza'] < 12) &
+        #              (self.radiance[' vaa'] < 115) &
+        #             (self.radiance[' vaa'] > 96))[0]
+        # self.radiance = self.radiance.drop(mask)
+        # self.radiance.reset_index(drop = True, inplace = True)
+        x = times
+        y = ndvi
+        mask = ~np.isnan(y)
+        y = y[mask]
+        x = x[mask]
+        vza = vza[mask]
+        
+        months = [t.astype('datetime64[M]').astype(int) % 12 + 1 for t in x]
+        summer_dates = x[np.array([True if (m == 7) | (m == 8) else False for m in months])]
+        summer_y = [v for i, v in enumerate(y) if x[i] in summer_dates]
+        y_mean = np.nanmean(summer_y)
+        y_std = np.nanstd(summer_y)
+        ys = pd.Series(y)
+        rolling_mean = ys.rolling(100).mean()
+        rolling_std = ys.rolling(100).std()
+        
+        crossings_inds = np.where(np.diff((rolling_std > 1.5*y_std).astype(int)) != 0)[0]
+        crossings = [int(x) for x in list(set(times[crossings_inds]))]
+        crossings.sort()
+        print(crossings)
+        
+        fig, ax = plt.subplots(2, 1, figsize = (20, 14))
+        ax[0].scatter(x, y, c=vza, s=2, alpha=0.7, cmap='rainbow')
+        #ax[0].scatter(x, rolling_mean, color = 'b')
+        #ax[0].fill_between(x, rolling_mean - rolling_std, rolling_mean + rolling_std, color = 'blue', alpha = 0.2)
+        #ax[0].axhline(y_mean, color = 'black')
+        #ax[0].axhline(y_mean + y_std, color='red')
+        #ax[0].axhline(y_mean - y_std, color='red')
+        #ax[0].axhline(y_mean + 2*y_std, color='orange')
+        #ax[0].axhline(y_mean - 2*y_std, color='orange')
+        #ax[0].axhline(y_mean + 3*y_std, color='yellow')
+        #ax[0].axhline(y_mean - 3*y_std, color='yellow')
+
+        ax[1].scatter(x, rolling_std)
+        ax[1].axhline(y_std, color='red')
+        ax[1].axhline(2 * y_std, color='orange')
+        ax[1].axhline(3 * y_std, color='yellow')
+
+        ax[0].set_ylabel("NDVI")
+        ax[1].set_ylabel("NDVI StD")
+        ax[1].set_xlabel("Date")
+        ax[0].set_title(f"NDVI Timeseries")
+        
+        fig.colorbar(mappable=ax[0].collections[0],ax=ax[0], label = "VZA")
+        plt.gcf().autofmt_xdate()
+        fig.savefig(plot_path)
 # =============================================================================
 # Dataset conversion
 # =============================================================================
@@ -406,7 +459,7 @@ def plane_std_iteration(df, save_bounds=False):
         for i in range(len(bins) - 1)
     ]
 
-    for raa_bounds in RAA_BINS:
+    for i, raa_bounds in enumerate(RAA_BINS):
 
         sub = select_raa(df, raa_bounds)
 
@@ -552,7 +605,7 @@ def plane_std_iteration(df, save_bounds=False):
                 0.03 * med_grid,
             )
 
-            bounds_dict[str(raa_bounds)] = xr.Dataset(
+            bounds_dict[str(RAA_NAMES[i])] = xr.Dataset(
                 data_vars=dict(
                     lower_bound=(
                         ("sza", "vza"),
@@ -746,8 +799,29 @@ def run_plane_filter(ds, nc_path, plot_path):
         ds_bound = ds_bound.expand_dims(
             raa=[raa_name]
         )
+        
+        ds_bound_flat = ds_bound.stack(index=("sza", "vza"))
 
-        raa_ds.append(ds_bound)
+        nraa = ds_bound_flat.sizes["raa"]
+        nidx = ds_bound_flat.sizes["index"]
+
+        sza = np.broadcast_to(
+            ds_bound_flat["sza"].values[None, :],
+            (nraa, nidx)
+        )
+
+        vza = np.broadcast_to(
+            ds_bound_flat["vza"].values[None, :],
+            (nraa, nidx)
+        )
+
+        ds_bound_flat = ds_bound_flat.assign_coords(
+            index=np.arange(nidx),
+            sza=(("raa", "index"), sza),
+            vza=(("raa", "index"), vza),
+        )
+
+        raa_ds.append(ds_bound_flat)
 
     xr.concat(
         raa_ds,
@@ -758,7 +832,7 @@ def run_plane_filter(ds, nc_path, plot_path):
     return good_ds, outlier_ds, bounds_ds
 
 
-data_path = "T:\ECO\EOServer\data\insitu\hypernets\post_processing_qc\meteor_reprocessing\GHNA_2025-10-15_present_None_None.nc"
+data_path = "T:\ECO\EOServer\data\insitu\hypernets\post_processing_qc\meteor_reprocessing\JAES_2026-05-06_present_None_None.nc"
 print('starting to open dataset')
 ds = xr.open_dataset(data_path)
 irr_ds = pd.read_csv(data_path.replace("_None_None.nc", "_irradiance_analysis.csv"))
@@ -795,21 +869,24 @@ nearest_ids = pd.Index(irr_unique_times).get_indexer(
 ds = ds.assign_coords(
     irr_id=("time", nearest_ids)
 )
-'''
-refl_842 = ds.sel(wavelength = 842, method = 'nearest')['reflectance']
-refl_665 = ds.sel(wavelength = 665, method = 'nearest')['reflectance']
-print('Calculating NDVI...')
-ndvi = (refl_842 - refl_665) / (refl_842 + refl_665)
 
-print('NDVI values:')
-print(ndvi)
-'''
+bounds_folder = r"T:\ECO\EOServer\data\insitu\hypernets\post_processing_qc\meteor_reprocessing\bounds"
+plots_folder = r"T:\ECO\EOServer\data\insitu\hypernets\post_processing_qc\meteor_reprocessing\plots"
+data_folder = r"T:\ECO\EOServer\data\insitu\hypernets\post_processing_qc\meteor_reprocessing\data"
+if not os.path.exists(bounds_folder):
+    os.makedirs(bounds_folder)
+if not os.path.exists(plots_folder):
+    os.makedirs(plots_folder)
+if not os.path.exists(data_folder):
+    os.makedirs(data_folder)
+    
 sza_limit = 60
 raa_limit = 10
 
 
-ds = ds.sel(time = slice("2025-10-15", "2026-07-20"))
-ds = ds.sel(wavelength = 550, method = 'nearest')
+
+#ds = ds.sel(time = slice("2025-10-15", "2026-07-20"))
+
 ds['relative_azimuth_angle'] = (ds['viewing_azimuth_angle'] - ds['solar_azimuth_angle'] + 360) % 360
 
 ds = ds.where((ds['solar_zenith_angle'] < sza_limit) & ((ds['relative_azimuth_angle'] > raa_limit) & (ds['relative_azimuth_angle'] < 360 - raa_limit)), drop=True)
@@ -817,14 +894,29 @@ ds = ds.where((ds['solar_zenith_angle'] < sza_limit) & ((ds['relative_azimuth_an
 #cloud check
 ds = ds.where(ds.irr_id.isin(np.unique(irr.where(irr.ratio > 0.9, drop = True)["irr_id"])), drop = True)
 
-bounds_folder = r"T:\ECO\EOServer\data\insitu\hypernets\post_processing_qc\meteor_reprocessing\bounds"
-plots_folder = r"T:\ECO\EOServer\data\insitu\hypernets\post_processing_qc\meteor_reprocessing\plots"
-if not os.path.exists(bounds_folder):
-    os.makedirs(bounds_folder)
-if not os.path.exists(plots_folder):
-    os.makedirs(plots_folder)
+print('Calculating NDVI...')
+refl_842 = ds.sel(wavelength = 842, method = 'nearest')['reflectance']
+refl_665 = ds.sel(wavelength = 665, method = 'nearest')['reflectance']
+ndvi = (refl_842 - refl_665) / (refl_842 + refl_665)
+
+print('NDVI values:')
+print(ndvi)
+times, series = np.meshgrid(ds['time'].values, ds['series'].values)
+plot_ndvi_timeseries(times.flatten(), ndvi.values.T.flatten(), ds['viewing_zenith_angle'].values.T.flatten(), os.path.join(os.path.join(plots_folder, data_path.split('\\')[-1].replace('_None_None.nc', '_ndvi_timeseries.png'))))
+mjd = (
+    (times - np.datetime64("1858-11-17T00:00:00"))
+    / np.timedelta64(1, "D")
+)
+ndvi_csv = pd.DataFrame({
+    "time": mjd.flatten(),
+    "ndvi": ndvi.values.T.flatten(),
+    "vza": ds['viewing_zenith_angle'].values.T.flatten(),
+})
+ndvi_csv.to_csv(os.path.join(data_folder, data_path.split('\\')[-1].replace('_None_None.nc', '_ndvi_timeseries.csv')), index=False)
+
+ds = ds.sel(wavelength = 550, method = 'nearest')
 good_ds, outlier_ds, bounds_ds = run_plane_filter(ds,
-                                                  os.path.join(bounds_folder, data_path.split('\\')[-1].replace('_None_None.nc', '_bounds.nc')),
+                                                  os.path.join(bounds_folder, "JAES_2026May_2026Nov_bounds.nc"),
                                                   os.path.join(plots_folder, data_path.split('\\')[-1].replace('_None_None.nc', '_final_results.png')))
 print(ds)
 

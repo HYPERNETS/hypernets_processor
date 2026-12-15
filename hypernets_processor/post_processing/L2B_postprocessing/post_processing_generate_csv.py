@@ -132,7 +132,7 @@ def get_files_for_period(base_path, site, start_date, stop_date):
 
 for site in SITE_PERIODS.keys():
     for period in SITE_PERIODS[site]:
-        if site != 'GHNA':
+        if site != 'JAES':
             continue
         if period["stop_date"] != "present":
             continue
