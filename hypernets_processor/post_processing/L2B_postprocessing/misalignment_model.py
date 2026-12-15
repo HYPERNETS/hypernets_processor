@@ -13,7 +13,7 @@ import matplotlib
 
 matplotlib.use("Qt5Agg")
 
-results_path = r"T:\ECO\EOServer\joe\hypernets_plots\misalignment\GHNA_2025-10-15_present_20261110_JUL26-NOV26"
+results_path = r"T:\ECO\EOServer\joe\hypernets_plots\misalignment\JSIT_2026-05-08_present_20261113"
 # read in data
 data = pd.read_csv(
     r"T:\ECO\EOServer\data\insitu\hypernets\post_processing_qc\joe\irradiance_GHNA_v3_analysis.csv",
@@ -24,7 +24,7 @@ data.drop("Unnamed: 0", axis="columns")
 if not os.path.exists(results_path):
     os.makedirs(results_path)
 
-site = 'GHNA_2025-10-15_present'
+site = "JSIT_2026-05-08_present"
 site_file = site
 data_v1 = pd.read_csv(f'T:\ECO\EOServer\data\insitu\hypernets\post_processing_qc\meteor_reprocessing\{site_file}_irradiance_analysis.csv', delimiter = ',')
 data_v1.drop('Unnamed: 0', axis = 'columns')
@@ -142,8 +142,8 @@ data_v1 = xr.Dataset(
     ),
 )
 
-if site == 'LOBEv4':
-    data_v1 = data_v1.sel(date = slice('2025-06-03', '2025-09-02'))
+if site == 'LOBE_2025-04-15_2025-12-14':
+    data_v1 = data_v1.sel(date = slice('2025-06-03', '2025-11-01'))
 if site == 'LOBE_2025Apr_2025May':
     data_v1 = data_v1.sel(date = slice('2025-04-03', '2025-05-03'))
 if site == 'WWUK_May22_Oct22':

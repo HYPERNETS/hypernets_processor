@@ -127,6 +127,8 @@ def write_irr_analysis_files(
 data_folder = r"T:\ECO\EOServer\data\insitu\hypernets\post_processing_qc\meteor_reprocessing"
 
 for filename in os.listdir(data_folder):
+    if "SPAR" not in filename:
+        continue
     if filename.endswith("irradiance.csv"):
         print(f"Processing file: {filename}")
         if filename.replace(".csv", "_analysis.csv") in os.listdir(data_folder):
