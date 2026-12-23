@@ -117,7 +117,7 @@ class SurfaceReflectance:
             L1c[measurandstring[1]].values = reflectance
             L1c[measurandstring[2]].values = epsilon
 
-        failSimil = self.qual.qc_similarity(L1c)
+        failSimil = np.array(self.qual.qc_similarity(L1c))
         L1c["quality_flag"][np.where(failSimil == 1)] = DatasetUtil.set_flag(
             L1c["quality_flag"][np.where(failSimil == 1)], "simil_fail"
         )  # for i in range(len(mask))]

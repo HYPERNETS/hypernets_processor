@@ -129,8 +129,25 @@ if __name__ == "__main__":
         "HYPERNETS_L_GHNA_L2B_REF_20231028T1031_20250620T2028_v2.2",
         "HYPERNETS_L_GHNA_L2B_REF_20231028T1100_20250620T2028_v2.2",
     ]
+    files_to_remove = []
     for file in files:
         file_b = glob.glob(
-            "/home/data/insitu/hypernets/archive/GHNA/2023/10/*/*/%s*" % file
+            os.path.join(archive_path, "GHNA/2023/10/*/*/%s*" % file)
         )
-        os.remove(file_b[0])
+        if len(file_b) == 0:
+            print("Not found (skipped): %s" % file)
+        else:
+            files_to_remove.append(file_b[0])
+
+    print("The following %s files will be deleted:" % len(files_to_remove))
+    for file in files_to_remove:
+        print(file)
+
+    if len(files_to_remove) == 0:
+        print("Nothing to delete.")
+    elif input("Type 'yes' to permanently delete these files: ").strip() == "yes":
+        for file in files_to_remove:
+            os.remove(file)
+        print("Deleted %s files." % len(files_to_remove))
+    else:
+        print("Cancelled, no files were deleted.")

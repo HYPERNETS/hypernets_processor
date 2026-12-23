@@ -79,9 +79,16 @@ class SiteSpecificQualityChecks:
         bad_solar_angles_period = ast.literal_eval(
             self.context.get_config_value("bad_solar_angles_period")
         )
-        bad_relative_angles_period = ast.literal_eval(
-            self.context.get_config_value("bad_viewing_angles_period")
+        bad_relative_angles_period = self.context.get_config_value(
+            "bad_relative_angles_period"
         )
+        if bad_relative_angles_period is None:
+            self.context.logger.warning(
+                "bad_relative_angles_period is not set in the config, so no relative angles are masked."
+            )
+            bad_relative_angles_period = [[] for _ in deploy_periods]
+        else:
+            bad_relative_angles_period = ast.literal_eval(bad_relative_angles_period)
         bad_wavelengths_period = ast.literal_eval(
             self.context.get_config_value("bad_wavelengths_period")
         )
@@ -158,7 +165,10 @@ class SiteSpecificQualityChecks:
         if dataset_l2a.attrs["sequence_id"] in bad_sequences_period[i_dep_save]:
             self.context.anomaly_handler.add_anomaly("man")
 
-        if len(dataset_l2a.series)!=len(dataset_l1b_rad.series):
+        # without matching series, the L2A selection cannot be applied to the L1B radiance,
+        # so no L1D is produced
+        produce_l1d = len(dataset_l2a.series) == len(dataset_l1b_rad.series)
+        if not produce_l1d:
             self.context.anomaly_handler.add_anomaly("wns")
 
         # next, remove angles for which we know the data is not reliable
@@ -166,7 +176,10 @@ class SiteSpecificQualityChecks:
             dataset_l2a.solar_zenith_angle.values < max_sza_period[i_dep_save]
         )[0]
         dataset_l2b = dataset_l2a.isel(series=id_series_valid)
-        dataset_l1d_rad = dataset_l1b_rad.isel(series=id_series_valid)
+        dataset_l1d_rad = None
+        dataset_l1d_irr = None
+        if produce_l1d:
+            dataset_l1d_rad = dataset_l1b_rad.isel(series=id_series_valid)
 
         ang_tol = self.context.get_config_value("angle_tolerance")
         for angle_tup in bad_viewing_angles_period[i_dep_save]:
@@ -198,13 +211,17 @@ class SiteSpecificQualityChecks:
                 )
             else:
                 cond_vaa = (
-                    np.abs(dataset_l2b.viewing_azimuth_angle.values - bad_vaa) > ang_tol
+                    self.azimuth_difference(
+                        dataset_l2b.viewing_azimuth_angle.values, bad_vaa
+                    )
+                    > ang_tol
                 )
 
             # we only keep data where one of the two conditions is met (the vza or the vaa is good)
             id_series_valid = np.where(cond_vza | cond_vaa)[0]
             dataset_l2b = dataset_l2b.isel(series=id_series_valid)
-            dataset_l1d_rad = dataset_l1d_rad.isel(series=id_series_valid)
+            if produce_l1d:
+                dataset_l1d_rad = dataset_l1d_rad.isel(series=id_series_valid)
 
         for angle_tup in bad_solar_angles_period[i_dep_save]:
             bad_sza, bad_saa = angle_tup
@@ -226,18 +243,22 @@ class SiteSpecificQualityChecks:
                     dataset_l2b.solar_azimuth_angle.values, dtype=bool
                 )
             elif isinstance(bad_saa, str) and bad_saa[0] == "<":
-                cond_saa = dataset_l2b.solar_azimuth_angle.values >= float(bad_vaa[1:])
+                cond_saa = dataset_l2b.solar_azimuth_angle.values >= float(bad_saa[1:])
             elif isinstance(bad_saa, str) and bad_saa[0] == ">":
-                cond_saa = dataset_l2b.solar_azimuth_angle.values <= float(bad_vaa[1:])
+                cond_saa = dataset_l2b.solar_azimuth_angle.values <= float(bad_saa[1:])
             else:
                 cond_saa = (
-                    np.abs(dataset_l2b.solar_azimuth_angle.values - bad_saa) > ang_tol
+                    self.azimuth_difference(
+                        dataset_l2b.solar_azimuth_angle.values, bad_saa
+                    )
+                    > ang_tol
                 )
 
             # we only keep data where one of the two conditions is met (the sza or the saa is good)
             id_series_valid = np.where(cond_sza | cond_saa)[0]
             dataset_l2b = dataset_l2b.isel(series=id_series_valid)
-            dataset_l1d_rad = dataset_l1d_rad.isel(series=id_series_valid)
+            if produce_l1d:
+                dataset_l1d_rad = dataset_l1d_rad.isel(series=id_series_valid)
 
         raa_ang_tol = self.context.get_config_value("raa_angle_tolerance")
         for angle_tup in bad_relative_angles_period[i_dep_save]:
@@ -271,12 +292,13 @@ class SiteSpecificQualityChecks:
             elif isinstance(bad_raa, str) and bad_raa[0] == ">":
                 cond_raa = raa <= float(bad_raa[1:])
             else:
-                cond_raa = np.abs(raa - bad_raa) % 360 > raa_ang_tol
+                cond_raa = self.azimuth_difference(raa, bad_raa) > raa_ang_tol
 
             # we only keep data where one of the two conditions is met (the vza or the raa is good)
             id_series_valid = np.where(cond_vza | cond_raa)[0]
             dataset_l2b = dataset_l2b.isel(series=id_series_valid)
-            dataset_l1d_rad = dataset_l1d_rad.isel(series=id_series_valid)
+            if produce_l1d:
+                dataset_l1d_rad = dataset_l1d_rad.isel(series=id_series_valid)
 
         if len(dataset_l2b.series.values) == 0:
             self.context.anomaly_handler.add_anomaly("nos")
@@ -307,21 +329,12 @@ class SiteSpecificQualityChecks:
         dataset_l2b.attrs["product_name"] = self.pu.create_product_name("L_L2B")
         dataset_l2b.attrs["product_level"] = "L_L2B"
 
-        dataset_l1d_rad = dataset_l1d_rad.isel(series=id_series_valid)
-        dataset_l1d_rad.attrs["product_name"] = self.pu.create_product_name("L_L1D_RAD")
-        dataset_l1d_rad.attrs["product_level"] = "L_L1D_RAD"
-
-        flagged_l1b_irr = DatasetUtil.get_flags_mask_or(
-            dataset_l1b_irr["quality_flag"], bad_flags
-        )  # bools for each series if any bad flag is set
-        id_series_valid_l1b_irr = np.where(~flagged_l1b_irr)[
-            0
-        ]  # select indexes for which no bad flags are set
-        dataset_l1d_irr = dataset_l1b_irr.isel(series=id_series_valid_l1b_irr)
-        dataset_l1d_irr.attrs["product_name"] = self.pu.create_product_name("L_L1D_IRR")
-        dataset_l1d_irr.attrs["product_level"] = "L_L1D_IRR"
-
-        
+        if produce_l1d:
+            dataset_l1d_rad = dataset_l1d_rad.isel(series=id_series_valid)
+            dataset_l1d_rad.attrs["product_name"] = self.pu.create_product_name(
+                "L_L1D_RAD"
+            )
+            dataset_l1d_rad.attrs["product_level"] = "L_L1D_RAD"
 
         # Then, bad wavelength ranges are omited
         for bad_wav in bad_wavelengths_period[i_dep_save]:
@@ -330,7 +343,8 @@ class SiteSpecificQualityChecks:
                 | (dataset_l2b.wavelength.values > bad_wav[1])
             )[0]
             dataset_l2b = dataset_l2b.isel(wavelength=id_wav_valid)
-            dataset_l1d_rad = dataset_l1d_rad.isel(wavelength=id_wav_valid)
+            if produce_l1d:
+                dataset_l1d_rad = dataset_l1d_rad.isel(wavelength=id_wav_valid)
 
         # Next, the site-specific clear sky check is applied
         irr_model_irrwav = xr.open_dataset(
@@ -407,7 +421,7 @@ class SiteSpecificQualityChecks:
                 dataset_l1b_irr.u_rel_systematic_indep_irradiance.values[:, i_series] = (
                     dataset_l1b_irr.u_rel_systematic_indep_irradiance.values[:, i_series]
                     ** 2
-                    + (ratio_unc / ratio / 100) ** 2
+                    + (ratio_unc / ratio * 100) ** 2
                 ) ** 0.5
 
             # clear sky check is performed
@@ -419,6 +433,21 @@ class SiteSpecificQualityChecks:
                 > 1.05 * irradiance_noaer[i_wav_550_model_noaer]
             ):
                 self.context.anomaly_handler.add_anomaly("scl")
+
+        # the L1D irradiance is selected after the misalignment correction, so that it is
+        # consistent with the L2B reflectance
+        if produce_l1d:
+            flagged_l1b_irr = DatasetUtil.get_flags_mask_or(
+                dataset_l1b_irr["quality_flag"], bad_flags
+            )  # bools for each series if any bad flag is set
+            id_series_valid_l1b_irr = np.where(~flagged_l1b_irr)[
+                0
+            ]  # select indexes for which no bad flags are set
+            dataset_l1d_irr = dataset_l1b_irr.isel(series=id_series_valid_l1b_irr)
+            dataset_l1d_irr.attrs["product_name"] = self.pu.create_product_name(
+                "L_L1D_IRR"
+            )
+            dataset_l1d_irr.attrs["product_level"] = "L_L1D_IRR"
 
         # perform correction for reflectance (to account for change in irradiance)
         if misalignment_vza[i_dep_save] is not None:
@@ -469,7 +498,7 @@ class SiteSpecificQualityChecks:
                 dataset_l2b.reflectance.values[:, i_series] /= ratio
                 dataset_l2b.u_rel_systematic_reflectance.values[:, i_series] = (
                     dataset_l2b.u_rel_systematic_reflectance.values[:, i_series] ** 2
-                    + (ratio_unc / ratio / 100) ** 2
+                    + (ratio_unc / ratio * 100) ** 2
                 ) ** 0.5
 
         # next, we check if the reflectances are within the bounds
@@ -500,7 +529,8 @@ class SiteSpecificQualityChecks:
             & (dataset_l2b.reflectance.values[i_550, :] > bounds_down)
         )[0]
         dataset_l2b = dataset_l2b.isel(series=id_series_valid)
-        dataset_l1d_rad = dataset_l1d_rad.isel(series=id_series_valid)
+        if produce_l1d:
+            dataset_l1d_rad = dataset_l1d_rad.isel(series=id_series_valid)
 
         if len(dataset_l2b.series.values) == 0:
             self.context.anomaly_handler.add_anomaly("nos")
@@ -518,7 +548,7 @@ class SiteSpecificQualityChecks:
                 ),
             )
 
-        if self.context.get_config_value("write_l1d"):
+        if produce_l1d and self.context.get_config_value("write_l1d"):
             self.writer.write(
                 dataset_l1d_rad,
                 overwrite=True,
@@ -552,7 +582,7 @@ class SiteSpecificQualityChecks:
             if self.context.get_config_value("plot_correlation"):
                 self.plot.plot_correlation("reflectance", dataset_l2b, refl=True)
 
-        if self.context.get_config_value("plot_l1d"):
+        if produce_l1d and self.context.get_config_value("plot_l1d"):
             self.plot.plot_series_in_sequence("radiance", dataset_l1d_rad)
             self.plot.plot_series_in_sequence("irradiance", dataset_l1d_irr)
             self.plot.plot_series_in_sequence_vaa("radiance", dataset_l1d_rad, 98)
@@ -567,6 +597,14 @@ class SiteSpecificQualityChecks:
                 self.plot.plot_correlation("irradiance", dataset_l1d_irr)
 
         return dataset_l2b, dataset_l1d_rad, dataset_l1d_irr
+
+    @staticmethod
+    def azimuth_difference(azimuth_1, azimuth_2):
+        """
+        Return the absolute difference between two azimuth angles in degrees, accounting for
+        wraparound (i.e. the difference between 359 and 1 is 2).
+        """
+        return np.abs((azimuth_1 - azimuth_2 + 180) % 360 - 180)
 
     def interpolate_irradiance_sza(self, sza, ds_irr):
         ds_irr_temp = ds_irr.copy()

@@ -76,7 +76,16 @@ class CalibrationConverter:
             if self.context.get_config_value(
                 "calibration_interpolation_method"
             ) == "previous" or sequence_dt64 > np.max(dt64s):
-                i = [x for x, date in enumerate(dt64s) if date < sequence_dt64][-1]
+                # the dates in the calibration files are not necessarily sorted
+                ids_previous = np.where(dt64s < sequence_dt64)[0]
+                if len(ids_previous) == 0:
+                    raise ValueError(
+                        "No %s in the calibration file before the sequence date (%s)."
+                        % (coord, sequence_dt64)
+                    )
+                date_latest = np.max(dt64s[ids_previous])
+                # if the latest date is present multiple times, the last one is used
+                i = np.where(dt64s == date_latest)[0][-1]
                 ds = ds.isel(indexers={coord: i})
             elif sequence_dt64 <= np.max(dt64s) and sequence_dt64 >= np.min(dt64s):
                 ds = ds.interp(

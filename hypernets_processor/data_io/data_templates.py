@@ -309,8 +309,9 @@ class DataTemplates:
             )
         dataset_l1b = dataset_l1b.assign_coords(wavelength=wavs)
         dataset_l1b["bandwidth"].values = bandwidth
+        # quality flags are bitmasks, so must be combined with a bitwise OR
         dataset_l1b["quality_flag"].values = (
-            dataset["quality_flag"].values + dataset_SWIR["quality_flag"].values
+            dataset["quality_flag"].values | dataset_SWIR["quality_flag"].values
         )
 
         # add keys containing calibration file info (file and date)

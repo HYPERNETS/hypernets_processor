@@ -58,8 +58,6 @@ def merge(outfile, file, table_name):
     db_b = sqlite3.connect(os.path.join(archive_path, file))
     cursor_b = db_b.cursor()
 
-    new_table_name = table_name + "_new"
-
     table_names_out = load_table_names(db_out)
     if table_name not in table_names_out:
         cursor_a.execute(
@@ -67,31 +65,30 @@ def merge(outfile, file, table_name):
         )
         cursor_a.execute(
             "CREATE TABLE IF NOT EXISTS "
-            + new_table_name
+            + table_name
             + " AS SELECT * FROM table_new."
             + table_name
         )
 
     else:
-        cursor_a.execute(
-            "CREATE TABLE IF NOT EXISTS "
-            + new_table_name
-            + " AS SELECT * FROM "
-            + table_name
-        )
-        id_prev = list(cursor_a.execute("SELECT id FROM " + table_name))
-        if len(id_prev) > 0:
-            # index_prev = id_prev[-1]
-            index_prev = [len(id_prev)]
-            for i, row in enumerate(cursor_b.execute("SELECT * FROM " + table_name)):
-                row = ["none" if (is_invalid(v)) else v for v in row]
-                row[0] += int(index_prev[0])
-                row = tuple(row)
-                cursor_a.execute(
-                    "INSERT INTO " + new_table_name + " VALUES " + str(row)
-                )
-        cursor_a.execute("DROP TABLE IF EXISTS " + table_name)
-    cursor_a.execute("ALTER TABLE " + new_table_name + " RENAME TO " + table_name)
+        # new ids start after the highest existing id (the number of rows cannot be used for
+        # this, as it is lower than the highest id when rows have previously been removed)
+        id_max = cursor_a.execute(
+            "SELECT MAX(id) FROM " + table_name + " WHERE typeof(id) = 'integer'"
+        ).fetchone()[0]
+        if id_max is None:
+            id_max = 0
+        for row in cursor_b.execute("SELECT * FROM " + table_name):
+            row = ["none" if (is_invalid(v)) else v for v in row]
+            row[0] += id_max
+            cursor_a.execute(
+                "INSERT INTO "
+                + table_name
+                + " VALUES ("
+                + ", ".join("?" * len(row))
+                + ")",
+                row,
+            )
     db_out.commit()
     db_b.close()
     db_out.close()
