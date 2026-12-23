@@ -1,6 +1,7 @@
 """
 Variable definitions for Hypernets land a water network data products
 """
+
 from typing import Any
 
 from copy import deepcopy
@@ -96,7 +97,7 @@ COMMON_VARIABLES_SERIES = {
             "is 180 degrees different from the viewing_azimuth_angle.",
             "units": "degrees",
             "reference": "True North",
-            "preferred_symbol": "vaa",
+            "preferred_symbol": "paa",
         },
         "encoding": {"dtype": np.uint16, "scale_factor": 0.0055, "offset": 0.0},
     },
@@ -224,7 +225,7 @@ L0A_RAD_VARIABLES = {
             "long_name": "",
             "units": "-",
         },
-        "encoding": {"dtype": np.uint16, "scale_factor": 0.01, "offset": 0.0},
+        "encoding": {"dtype": np.int16, "scale_factor": 0.01, "offset": 0.0},
     },
     "acceleration_x_std": {
         "dim": [SCAN_DIM],
@@ -244,7 +245,7 @@ L0A_RAD_VARIABLES = {
             "long_name": "",
             "units": "-",
         },
-        "encoding": {"dtype": np.uint16, "scale_factor": 0.01, "offset": 0.0},
+        "encoding": {"dtype": np.int16, "scale_factor": 0.01, "offset": 0.0},
     },
     "acceleration_y_std": {
         "dim": [SCAN_DIM],
@@ -264,7 +265,7 @@ L0A_RAD_VARIABLES = {
             "long_name": "",
             "units": "-",
         },
-        "encoding": {"dtype": np.uint16, "scale_factor": 0.01, "offset": 0.0},
+        "encoding": {"dtype": np.int16, "scale_factor": 0.01, "offset": 0.0},
     },
     "acceleration_z_std": {
         "dim": [SCAN_DIM],
@@ -350,7 +351,7 @@ L0B_RAD_VARIABLES = {
             "long_name": "",
             "units": "-",
         },
-        "encoding": {"dtype": np.uint16, "scale_factor": 0.01, "offset": 0.0},
+        "encoding": {"dtype": np.int16, "scale_factor": 0.01, "offset": 0.0},
     },
     "acceleration_x_std": {
         "dim": [SERIES_DIM],
@@ -370,7 +371,7 @@ L0B_RAD_VARIABLES = {
             "long_name": "",
             "units": "-",
         },
-        "encoding": {"dtype": np.uint16, "scale_factor": 0.01, "offset": 0.0},
+        "encoding": {"dtype": np.int16, "scale_factor": 0.01, "offset": 0.0},
     },
     "acceleration_y_std": {
         "dim": [SERIES_DIM],
@@ -390,7 +391,7 @@ L0B_RAD_VARIABLES = {
             "long_name": "",
             "units": "-",
         },
-        "encoding": {"dtype": np.uint16, "scale_factor": 0.01, "offset": 0.0},
+        "encoding": {"dtype": np.int16, "scale_factor": 0.01, "offset": 0.0},
     },
     "acceleration_z_std": {
         "dim": [SERIES_DIM],
@@ -773,7 +774,7 @@ L1A_RAD_VARIABLES = {
             "long_name": "",
             "units": "-",
         },
-        "encoding": {"dtype": np.uint16, "scale_factor": 0.01, "offset": 0.0},
+        "encoding": {"dtype": np.int16, "scale_factor": 0.01, "offset": 0.0},
     },
     "acceleration_x_std": {
         "dim": [SCAN_DIM],
@@ -793,7 +794,7 @@ L1A_RAD_VARIABLES = {
             "long_name": "",
             "units": "-",
         },
-        "encoding": {"dtype": np.uint16, "scale_factor": 0.01, "offset": 0.0},
+        "encoding": {"dtype": np.int16, "scale_factor": 0.01, "offset": 0.0},
     },
     "acceleration_y_std": {
         "dim": [SCAN_DIM],
@@ -813,7 +814,7 @@ L1A_RAD_VARIABLES = {
             "long_name": "",
             "units": "-",
         },
-        "encoding": {"dtype": np.uint16, "scale_factor": 0.01, "offset": 0.0},
+        "encoding": {"dtype": np.int16, "scale_factor": 0.01, "offset": 0.0},
     },
     "acceleration_z_std": {
         "dim": [SCAN_DIM],
@@ -958,7 +959,7 @@ L1A_IRR_VARIABLES = {
             "long_name": "",
             "units": "-",
         },
-        "encoding": {"dtype": np.uint16, "scale_factor": 0.01, "offset": 0.0},
+        "encoding": {"dtype": np.int16, "scale_factor": 0.01, "offset": 0.0},
     },
     "acceleration_x_std": {
         "dim": [SCAN_DIM],
@@ -978,7 +979,7 @@ L1A_IRR_VARIABLES = {
             "long_name": "",
             "units": "-",
         },
-        "encoding": {"dtype": np.uint16, "scale_factor": 0.01, "offset": 0.0},
+        "encoding": {"dtype": np.int16, "scale_factor": 0.01, "offset": 0.0},
     },
     "acceleration_y_std": {
         "dim": [SCAN_DIM],
@@ -998,7 +999,7 @@ L1A_IRR_VARIABLES = {
             "long_name": "",
             "units": "-",
         },
-        "encoding": {"dtype": np.uint16, "scale_factor": 0.01, "offset": 0.0},
+        "encoding": {"dtype": np.int16, "scale_factor": 0.01, "offset": 0.0},
     },
     "acceleration_z_std": {
         "dim": [SCAN_DIM],
@@ -1188,7 +1189,7 @@ L1B_RAD_VARIABLES = {
             "long_name": "",
             "units": "-",
         },
-        "encoding": {"dtype": np.uint16, "scale_factor": 0.01, "offset": 0.0},
+        "encoding": {"dtype": np.int16, "scale_factor": 0.01, "offset": 0.0},
     },
     "acceleration_x_std": {
         "dim": [SERIES_DIM],
@@ -1208,7 +1209,7 @@ L1B_RAD_VARIABLES = {
             "long_name": "",
             "units": "-",
         },
-        "encoding": {"dtype": np.uint16, "scale_factor": 0.01, "offset": 0.0},
+        "encoding": {"dtype": np.int16, "scale_factor": 0.01, "offset": 0.0},
     },
     "acceleration_y_std": {
         "dim": [SERIES_DIM],
@@ -1228,7 +1229,7 @@ L1B_RAD_VARIABLES = {
             "long_name": "",
             "units": "-",
         },
-        "encoding": {"dtype": np.uint16, "scale_factor": 0.01, "offset": 0.0},
+        "encoding": {"dtype": np.int16, "scale_factor": 0.01, "offset": 0.0},
     },
     "acceleration_z_std": {
         "dim": [SERIES_DIM],
@@ -1383,7 +1384,7 @@ L1B_IRR_VARIABLES = {
             "long_name": "",
             "units": "-",
         },
-        "encoding": {"dtype": np.uint16, "scale_factor": 0.01, "offset": 0.0},
+        "encoding": {"dtype": np.int16, "scale_factor": 0.01, "offset": 0.0},
     },
     "acceleration_x_std": {
         "dim": [SERIES_DIM],
@@ -1403,7 +1404,7 @@ L1B_IRR_VARIABLES = {
             "long_name": "",
             "units": "-",
         },
-        "encoding": {"dtype": np.uint16, "scale_factor": 0.01, "offset": 0.0},
+        "encoding": {"dtype": np.int16, "scale_factor": 0.01, "offset": 0.0},
     },
     "acceleration_y_std": {
         "dim": [SERIES_DIM],
@@ -1423,7 +1424,7 @@ L1B_IRR_VARIABLES = {
             "long_name": "",
             "units": "-",
         },
-        "encoding": {"dtype": np.uint16, "scale_factor": 0.01, "offset": 0.0},
+        "encoding": {"dtype": np.int16, "scale_factor": 0.01, "offset": 0.0},
     },
     "acceleration_z_std": {
         "dim": [SERIES_DIM],

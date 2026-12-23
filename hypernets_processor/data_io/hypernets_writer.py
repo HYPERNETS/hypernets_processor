@@ -67,11 +67,13 @@ class HypernetsWriter:
                 raise IOError("The file already exists: " + path)
 
         if self.context.get_config_value("mcsteps") < 2:
-            vars_with_unc_comps=[var for var in ds.keys()
-                                 if "unc_comps" in ds[var].attrs
-                                 and len(ds[var].attrs["unc_comps"])>0]
+            vars_with_unc_comps = [
+                var
+                for var in ds.keys()
+                if "unc_comps" in ds[var].attrs and len(ds[var].attrs["unc_comps"]) > 0
+            ]
             for var in vars_with_unc_comps:
-                unc_comps=ds[var].attrs["unc_comps"]
+                unc_comps = ds[var].attrs["unc_comps"]
                 ds[var].attrs["unc_comps"] = []
                 try:
                     ds = ds.drop(unc_comps)
@@ -265,11 +267,30 @@ class HypernetsWriter:
         comp = dict(zlib=True, complevel=compression_level)
 
         encoding = dict()
+        encoding_keys = (
+            "_FillValue",
+            "dtype",
+            "scale_factor",
+            "add_offset",
+            "grid_mapping",
+        )
         for var_name in ds.data_vars:
             var_encoding = dict(comp)
-            var_encoding.update(ds[var_name].encoding)
+            ds_var_encoding = {
+                encoding_key: ds[var_name].encoding[encoding_key]
+                for encoding_key in encoding_keys
+                if encoding_key in ds[var_name].encoding
+            }
+            var_encoding.update(ds_var_encoding)
             if ds[var_name].values.dtype == np.float64 and encodefloat32:
                 var_encoding["dtype"] = np.float32
+            if var_name.startswith("u_rel_"):
+                limited = HypernetsWriter._limit_to_encoding_range(
+                    ds[var_name], var_encoding
+                )
+                if limited is not None:
+                    # assign returns a new dataset, so the original is not modified
+                    ds = ds.assign({var_name: limited})
             if "dtype" in var_encoding.keys():
                 var_encoding.update(
                     {
@@ -282,6 +303,38 @@ class HypernetsWriter:
                 ds[var_name].attrs.pop("_FillValue")
             encoding.update({var_name: var_encoding})
         ds.to_netcdf(path, format="netCDF4", engine="netcdf4", encoding=encoding)
+
+    @staticmethod
+    def _limit_to_encoding_range(da, encoding):
+        """
+        Limit uncertainties to the largest value that can be stored with their integer encoding.
+        Larger values would otherwise wrap around, and be read back as small uncertainties.
+
+        :type da: xarray.DataArray
+        :param da: uncertainty variable
+
+        :type encoding: dict
+        :param encoding: encoding with which the variable will be written
+
+        :return: limited uncertainty variable, or None if no values needed to be limited
+        :rtype: xarray.DataArray
+        """
+        dtype = encoding.get("dtype")
+        if dtype is None or not np.issubdtype(dtype, np.integer):
+            return None
+
+        # the largest integers are avoided, as these may be used as fill value
+        max_value = (np.iinfo(dtype).max - 1) * encoding.get(
+            "scale_factor", 1.0
+        ) + encoding.get("add_offset", 0.0)
+        if not np.any(da.values > max_value):
+            return None
+
+        da_limited = da.copy(
+            data=np.where(da.values > max_value, max_value, da.values).astype(da.dtype)
+        )
+        da_limited.encoding = da.encoding
+        return da_limited
 
     @staticmethod
     def _write_csv(ds, path):

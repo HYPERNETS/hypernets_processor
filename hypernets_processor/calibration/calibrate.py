@@ -1,6 +1,7 @@
 """
 Calibration class
 """
+
 import datetime
 
 from hypernets_processor.version import __version__
@@ -71,7 +72,10 @@ class Calibrate:
         )
 
         prop = punpy.MCPropagation(
-            self.context.get_config_value("mcsteps"), dtype="float32", MCdimlast=True
+            self.context.get_config_value("mcsteps"),
+            dtype="float32",
+            parallel_cores=0,
+            MCdimlast=True,
         )
 
         calibrate_function = self._measurement_function_factory(
@@ -107,8 +111,15 @@ class Calibrate:
                     ] += 50
 
         else:
-            measurand = calibrate_function.run(dataset_l0_masked, calibration_data)
+            measurand = calibrate_function.run_meas_function(
+                dataset_l0_masked, calibration_data
+            )
             dataset_l1a[measurandstring].values = measurand
+
+        # add keys containing calibration file info
+        for key in calibration_data.attrs.keys():
+            if key.startswith("instrument_calibration"):
+                dataset_l1a.attrs[key] = calibration_data.attrs[key]
 
         if self.context.get_config_value("write_l1a"):
             self.writer.write(
@@ -149,7 +160,10 @@ class Calibrate:
             )
 
         prop = punpy.MCPropagation(
-            self.context.get_config_value("mcsteps"), dtype="float32", MCdimlast=True
+            self.context.get_config_value("mcsteps"),
+            dtype="float32",
+            parallel_cores=0,
+            MCdimlast=True,
         )
         calibrate_function = self._measurement_function_factory(
             prop=prop, repeat_dims="series", yvariable=measurandstring
@@ -166,7 +180,9 @@ class Calibrate:
                 store_unc_percent=True,
             )
         else:
-            measurand = calibrate_function.run(dataset_l0b, calibration_data)
+            measurand = calibrate_function.run_meas_function(
+                dataset_l0b, calibration_data
+            )
             dataset_l1b[measurandstring].values = measurand
 
         if self.context.get_config_value("mcsteps") > 0:
@@ -196,11 +212,20 @@ class Calibrate:
                             "err_corr_systematic_indep_" + measurandstring
                         ].values[i, i] = 1
 
-        dataset_l1b["std_" + measurandstring].values = (
+        # the measurand is proportional to the dark-corrected signal
+        dataset_l1b["std_" + measurandstring].values = np.abs(
             dataset_l1b[measurandstring].values
             * dataset_l0b["std_digital_number"].values
-            / dataset_l0b["digital_number"].values
+            / (
+                dataset_l0b["digital_number"].values.astype(np.float32)
+                - dataset_l0b["dark_signal"].values.astype(np.float32)
+            )
         )
+
+        # add keys containing calibration file info
+        for key in calibration_data.attrs.keys():
+            if key.startswith("instrument_calibration"):
+                dataset_l1b.attrs[key] = calibration_data.attrs[key]
 
         if self.context.get_config_value("network") == "w":
             dataset_l1b = dataset_l1b.drop("n_valid_scans_SWIR")
@@ -343,7 +368,9 @@ class Calibrate:
         ]
 
         # set up arrays for storing the best dark for each scan of the radiance/irradiance
-        dark_signals_radscans = np.zeros_like(datasetl0masked["digital_number"].values)
+        dark_signals_radscans = np.zeros_like(
+            datasetl0masked["digital_number"].values, dtype=np.float32
+        )
         urand_dark_signals_radscans = np.zeros_like(
             datasetl0masked["digital_number"].values, dtype=np.float32
         )
@@ -376,11 +403,11 @@ class Calibrate:
         datasetl0masked, mask = self.qual.perform_quality_check_L0A(
             datasetl0masked, series_ids
         )
-        datasetl0masked["quality_flag"][
-            np.where(dark_outlier_rad == 1)
-        ] = DatasetUtil.set_flag(
-            datasetl0masked["quality_flag"][np.where(dark_outlier_rad == 1)],
-            "dark_masked",
+        datasetl0masked["quality_flag"][np.where(dark_outliers_radscans == 1)] = (
+            DatasetUtil.set_flag(
+                datasetl0masked["quality_flag"][np.where(dark_outliers_radscans == 1)],
+                "dark_masked",
+            )
         )  # for i in range(len(mask))]
 
         # calculate and store random uncertainties on radiance/irradiance
@@ -391,19 +418,16 @@ class Calibrate:
                 (datasetl0masked["series_id"] == series_ids[i]) & (mask == 0)
             )[0]
             if len(ids_notmasked) > 0:
+                # This is the relative uncertainty on the raw digital number, so it needs to be
+                # relative to the signal without dark correction (the dark signal is a separate
+                # input, with its own uncertainty, in the measurement function).
                 std = np.std(
-                    (
-                        datasetl0masked["digital_number"].values[:, ids_notmasked]
-                        - dark_signals_radscans[:, ids_notmasked]
-                    ),
+                    datasetl0masked["digital_number"].values[:, ids_notmasked],
                     axis=1,
                     dtype=np.float32,
                 )
                 avg = np.mean(
-                    (
-                        datasetl0masked["digital_number"].values[:, ids_notmasked]
-                        - dark_signals_radscans[:, ids_notmasked]
-                    ),
+                    datasetl0masked["digital_number"].values[:, ids_notmasked],
                     axis=1,
                     dtype=np.float32,
                 )

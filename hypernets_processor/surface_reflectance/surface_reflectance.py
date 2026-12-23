@@ -81,8 +81,8 @@ class SurfaceReflectance:
                 store_unc_percent=True,
             )
         else:
-            measurandstring="water_leaving_radiance"
-            measurand = water_protocol_function.run(L1c)
+            measurandstring = "water_leaving_radiance"
+            measurand = water_protocol_function.run_meas_function(L1c)
             L1c[measurandstring].values = measurand
 
         measurement_function_protocol = self.context.get_config_value(
@@ -110,12 +110,14 @@ class SurfaceReflectance:
             )
         else:
             measurandstring = ["reflectance_nosc", "reflectance", "epsilon"]
-            reflectance_nosc, reflectance, epsilon = water_protocol_function.run(L1c)
+            reflectance_nosc, reflectance, epsilon = (
+                water_protocol_function.run_meas_function(L1c)
+            )
             L1c[measurandstring[0]].values = reflectance_nosc
             L1c[measurandstring[1]].values = reflectance
             L1c[measurandstring[2]].values = epsilon
 
-        failSimil = self.qual.qc_similarity(L1c)
+        failSimil = np.array(self.qual.qc_similarity(L1c))
         L1c["quality_flag"][np.where(failSimil == 1)] = DatasetUtil.set_flag(
             L1c["quality_flag"][np.where(failSimil == 1)], "simil_fail"
         )  # for i in range(len(mask))]
@@ -133,7 +135,7 @@ class SurfaceReflectance:
                 L1c,
                 overwrite=True,
                 remove_vars_strings=self.context.get_config_value(
-                    "remove_vars_strings_L2"
+                    "remove_vars_strings_l2"
                 ),
             )
         for measurandstring in [
@@ -249,6 +251,8 @@ class SurfaceReflectance:
                     self.plot.plot_polar_reflectance(
                         dataset_l2a, self.context.get_config_value("plot_polar_wav")
                     )
+                if self.context.get_config_value("plot_polar_ndvi") is not None:
+                    self.plot.plot_polar_reflectance(dataset_l2a, "ndvi")
             if self.context.get_config_value("plot_uncertainty"):
                 self.plot.plot_relative_uncertainty(
                     "reflectance", dataset_l2a, refl=True
@@ -265,7 +269,7 @@ class SurfaceReflectance:
                 dataset_l2a,
                 overwrite=True,
                 remove_vars_strings=self.context.get_config_value(
-                    "remove_vars_strings_L2"
+                    "remove_vars_strings_l2"
                 ),
             )
 

@@ -39,6 +39,10 @@ DS_FORMAT_FNAMES = {
     "W_L2A": "L2A_REF",
     "L_L2B": "L2B_REF",
     "W_L2B": "L2B_REF",
+    "L_L1D_RAD": "L1D_RAD",
+    "L_L1D_IRR": "L1D_IRR",
+    "W_L1D_RAD": "L1D_RAD",
+    "W_L1D_IRR": "L1D_IRR",
     "IMG": "IMG",
 }
 
@@ -81,7 +85,7 @@ class ProductNameUtil:
         :param time: (optional, overrides value in context) acquisition time
 
         :type version: str
-        :param version: (optional, overrides value in context) processing version
+        :param version: (optional, overrides version of the processor) processing version
 
         :type swir: bool
         :param swir: if swir file
@@ -106,7 +110,8 @@ class ProductNameUtil:
             )
 
         if (version is None) and (self.context is not None):
-            version = str(self.context.get_config_value("version"))
+            # major and minor version of the processor (the full version is in the metadata)
+            version = ".".join(__version__.split(".")[:2])
 
         if swir:
             swir = "SWIR"

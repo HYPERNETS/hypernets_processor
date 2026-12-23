@@ -71,6 +71,8 @@ class Average:
 
         #first do fast averaging of 1d variables
         flags = ["outliers", "L0_threshold", "L0_discontinuity", "bad_pointing"]
+        # dark scans which failed their quality checks are flagged with dark_masked
+        flags_dark = flags + ["dark_masked"]
 
         flagged = DatasetUtil.get_flags_mask_or(
             dataset_l0["quality_flag"], flags
@@ -137,10 +139,19 @@ class Average:
                 measurand, measurand_std, n_valid, n_total = self.calc_mean_masked(
                     dataset_l0_bla,
                     "digital_number",
-                    flags,
+                    flags_dark,
                     return_std=True,
                     return_total=True,
                 )
+                # If all darks in a series are masked, there is no valid average (and
+                # nan cannot be stored as integer), so the average of all darks is used.
+                # These series are flagged by check_valid_darks below.
+                if np.any(n_valid == 0):
+                    measurand_all, measurand_std_all, _ = self.calc_mean_masked(
+                        dataset_l0_bla, "digital_number", [], return_std=True
+                    )
+                    measurand[:, n_valid == 0] = measurand_all[:, n_valid == 0]
+                    measurand_std[:, n_valid == 0] = measurand_std_all[:, n_valid == 0]
                 dataset_l0b["dark_signal"].values = measurand
                 dataset_l0b["std_dark_signal"].values = measurand_std.astype(
                     dataset_l0b["std_dark_signal"].values.dtype
@@ -149,7 +160,10 @@ class Average:
 
             elif variablestring == "u_rel_random_dark_signal":
                 dataset_l0b["u_rel_random_dark_signal"].values = self.calc_mean_masked(
-                    dataset_l0_bla, "u_rel_random_digital_number", flags, rand_unc=True
+                    dataset_l0_bla,
+                    "u_rel_random_digital_number",
+                    flags_dark,
+                    rand_unc=True,
                 )
             elif "u_rel_random" in variablestring:
                 dataset_l0b[variablestring].values = self.calc_mean_masked(
@@ -419,6 +433,11 @@ class Average:
         vals = dataset[var].values
         flagged = DatasetUtil.get_flags_mask_or(dataset["quality_flag"], flags)
 
+        # averages of integers (e.g. digital numbers) are not integers
+        dtype_out = vals.dtype
+        if np.issubdtype(dtype_out, np.integer):
+            dtype_out = np.float32
+
         if corr:
             out = np.empty(
                 (
@@ -426,7 +445,7 @@ class Average:
                     len(dataset["wavelength"]),
                     len(dataset["wavelength"]),
                 ),
-                dtype=dataset[var].values.dtype,
+                dtype=dtype_out,
             )
             for i in range(len(series_id)):
                 ids = np.where(
@@ -437,7 +456,7 @@ class Average:
             out = np.mean(out, axis=0)
 
         elif vals.ndim == 1:
-            out = np.empty((len(series_id),), dtype=dataset[var].values.dtype)
+            out = np.empty((len(series_id),), dtype=dtype_out)
             if return_std:
                 out_std = np.empty((len(series_id),), dtype=np.float32)
                 n_valid = np.empty((len(series_id),), dtype=np.uint8)
@@ -460,7 +479,7 @@ class Average:
         else:
             out = np.empty(
                 (len(series_id), len(dataset["wavelength"])),
-                dtype=dataset[var].values.dtype,
+                dtype=dtype_out,
             )
             if return_std:
                 out_std = np.empty(
