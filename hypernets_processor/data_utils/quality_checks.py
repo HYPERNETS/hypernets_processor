@@ -492,6 +492,7 @@ class QualityChecks:
                         for geom2 in geometries
                     ]
                 )
+                # both sides of this comparison are squared distances
                 if np.all(
                     dist
                     > (
@@ -502,7 +503,6 @@ class QualityChecks:
                         )
                         ** 2
                     )
-                    ** 0.5
                 ):
                     ds["quality_flag"][:] = DatasetUtil.set_flag(
                         ds["quality_flag"][:], "series_missing"

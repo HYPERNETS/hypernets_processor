@@ -72,7 +72,10 @@ class Calibrate:
         )
 
         prop = punpy.MCPropagation(
-            self.context.get_config_value("mcsteps"), dtype="float32", MCdimlast=True
+            self.context.get_config_value("mcsteps"),
+            dtype="float32",
+            parallel_cores=0,
+            MCdimlast=True,
         )
 
         calibrate_function = self._measurement_function_factory(
@@ -157,7 +160,10 @@ class Calibrate:
             )
 
         prop = punpy.MCPropagation(
-            self.context.get_config_value("mcsteps"), dtype="float32", MCdimlast=True
+            self.context.get_config_value("mcsteps"),
+            dtype="float32",
+            parallel_cores=0,
+            MCdimlast=True,
         )
         calibrate_function = self._measurement_function_factory(
             prop=prop, repeat_dims="series", yvariable=measurandstring
@@ -206,10 +212,14 @@ class Calibrate:
                             "err_corr_systematic_indep_" + measurandstring
                         ].values[i, i] = 1
 
-        dataset_l1b["std_" + measurandstring].values = (
+        # the measurand is proportional to the dark-corrected signal
+        dataset_l1b["std_" + measurandstring].values = np.abs(
             dataset_l1b[measurandstring].values
             * dataset_l0b["std_digital_number"].values
-            / dataset_l0b["digital_number"].values
+            / (
+                dataset_l0b["digital_number"].values.astype(np.float32)
+                - dataset_l0b["dark_signal"].values.astype(np.float32)
+            )
         )
 
         # add keys containing calibration file info
@@ -358,7 +368,9 @@ class Calibrate:
         ]
 
         # set up arrays for storing the best dark for each scan of the radiance/irradiance
-        dark_signals_radscans = np.zeros_like(datasetl0masked["digital_number"].values)
+        dark_signals_radscans = np.zeros_like(
+            datasetl0masked["digital_number"].values, dtype=np.float32
+        )
         urand_dark_signals_radscans = np.zeros_like(
             datasetl0masked["digital_number"].values, dtype=np.float32
         )
@@ -406,19 +418,16 @@ class Calibrate:
                 (datasetl0masked["series_id"] == series_ids[i]) & (mask == 0)
             )[0]
             if len(ids_notmasked) > 0:
+                # This is the relative uncertainty on the raw digital number, so it needs to be
+                # relative to the signal without dark correction (the dark signal is a separate
+                # input, with its own uncertainty, in the measurement function).
                 std = np.std(
-                    (
-                        datasetl0masked["digital_number"].values[:, ids_notmasked]
-                        - dark_signals_radscans[:, ids_notmasked]
-                    ),
+                    datasetl0masked["digital_number"].values[:, ids_notmasked],
                     axis=1,
                     dtype=np.float32,
                 )
                 avg = np.mean(
-                    (
-                        datasetl0masked["digital_number"].values[:, ids_notmasked]
-                        - dark_signals_radscans[:, ids_notmasked]
-                    ),
+                    datasetl0masked["digital_number"].values[:, ids_notmasked],
                     axis=1,
                     dtype=np.float32,
                 )

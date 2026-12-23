@@ -284,6 +284,13 @@ class HypernetsWriter:
             var_encoding.update(ds_var_encoding)
             if ds[var_name].values.dtype == np.float64 and encodefloat32:
                 var_encoding["dtype"] = np.float32
+            if var_name.startswith("u_rel_"):
+                limited = HypernetsWriter._limit_to_encoding_range(
+                    ds[var_name], var_encoding
+                )
+                if limited is not None:
+                    # assign returns a new dataset, so the original is not modified
+                    ds = ds.assign({var_name: limited})
             if "dtype" in var_encoding.keys():
                 var_encoding.update(
                     {
@@ -296,6 +303,38 @@ class HypernetsWriter:
                 ds[var_name].attrs.pop("_FillValue")
             encoding.update({var_name: var_encoding})
         ds.to_netcdf(path, format="netCDF4", engine="netcdf4", encoding=encoding)
+
+    @staticmethod
+    def _limit_to_encoding_range(da, encoding):
+        """
+        Limit uncertainties to the largest value that can be stored with their integer encoding.
+        Larger values would otherwise wrap around, and be read back as small uncertainties.
+
+        :type da: xarray.DataArray
+        :param da: uncertainty variable
+
+        :type encoding: dict
+        :param encoding: encoding with which the variable will be written
+
+        :return: limited uncertainty variable, or None if no values needed to be limited
+        :rtype: xarray.DataArray
+        """
+        dtype = encoding.get("dtype")
+        if dtype is None or not np.issubdtype(dtype, np.integer):
+            return None
+
+        # the largest integers are avoided, as these may be used as fill value
+        max_value = (np.iinfo(dtype).max - 1) * encoding.get(
+            "scale_factor", 1.0
+        ) + encoding.get("add_offset", 0.0)
+        if not np.any(da.values > max_value):
+            return None
+
+        da_limited = da.copy(
+            data=np.where(da.values > max_value, max_value, da.values).astype(da.dtype)
+        )
+        da_limited.encoding = da.encoding
+        return da_limited
 
     @staticmethod
     def _write_csv(ds, path):

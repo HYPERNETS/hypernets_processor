@@ -182,21 +182,31 @@ class HypernetsReader:
         else:
             paa_ref, vza_ref = -999999, -999999
 
+        # invalid reference angles need to be identified before normalising the angles
+        # (otherwise -1 becomes 359, which looks like a valid angle)
+        ref_invalid = (vza_ref == -1 and paa_ref == -1) or (
+            vza_ref <= -999 and paa_ref <= -999
+        )
+
         vza_ask = normalizedeg(float(vza_ask), 0, 360)
         vza_abs = normalizedeg(float(vza_abs), 0, 360)
-        if vza_ref > -999:
+        if vza_ref > -999 and not ref_invalid:
             vza_ref = normalizedeg(float(vza_ref), 0, 360)
 
         paa_ask = normalizedeg(float(paa_ask), 0, 360)
         paa_abs = normalizedeg(float(paa_abs), 0, 360)
 
-        if paa_ref > -999:
+        if paa_ref > -999 and not ref_invalid:
             paa_ref = normalizedeg(float(paa_ref), 0, 360)
 
         # perform quality checks
         self.qual.perform_quality_check_angles(
             ds, scan_number, vza_abs, vza_ref, paa_abs, paa_ref
         )
+
+        # pt_abs is used if pt_ref is invalid (these scans are flagged with pt_ref_invalid)
+        if ref_invalid:
+            paa_ref, vza_ref = paa_abs, vza_abs
 
         if (
             ((offset_pan is None) or (offset_tilt is None))
@@ -242,6 +252,7 @@ class HypernetsReader:
         ds["paa_abs"][scan_number] = normalizedeg(float(paa_abs), 0, 360)
 
         # convert from pointing azimuth angle to viewing azimuth angle
+        paa = normalizedeg(float(paa), 0, 360)
         vaa = normalizedeg(paa - 180, 0, 360)
 
         ds["pointing_azimuth_angle"][scan_number] = paa

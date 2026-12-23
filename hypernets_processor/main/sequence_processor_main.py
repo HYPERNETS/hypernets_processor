@@ -170,6 +170,8 @@ def run_sequence(inputs):
     target_sequence, context, logger = inputs
     sp = SequenceProcessor(context=context)
     context.logger.info("Processing sequence: " + target_sequence)
+    # remove anomalies from previous sequences
+    context.anomaly_handler.anomalies_SEQ.clear()
     try:
         # profiler = cProfile.Profile()
         # profiler.enable()
@@ -245,21 +247,25 @@ def main(processor_config, job_config, to_archive, parallel=None):
         msg = "No sequences to process"
 
     else:
-        success = np.zeros_like(target_sequences, dtype=str)
+        max_level = context.get_config_value("max_level").upper()
+        levels_reached = []
 
-        for i, target_sequence in enumerate(target_sequences):
-            success[i] = run_sequence((target_sequence, context, logger)).lower()
+        for target_sequence in target_sequences:
+            levels_reached.append(
+                run_sequence((target_sequence, context, logger)).upper()
+            )
 
-        msg = (
-            str(np.count_nonzero(success == "l2b"))
-            + "/"
-            + str(target_sequences_total)
-            + " sequences successfully processed to L2B and an additional"
-            + str(np.count_nonzero(success == "l2a"))
-            + "/"
-            + str(target_sequences_total)
-            + " sequences successfully processed to L2A (but failed to reach L2B)."
+        msg = "%s/%s sequences successfully processed to %s" % (
+            levels_reached.count(max_level),
+            target_sequences_total,
+            max_level,
         )
+        if max_level == "L2B":
+            msg += (
+                " and an additional %s/%s sequences successfully processed to L2A (but failed to reach L2B)"
+                % (levels_reached.count("L2A"), target_sequences_total)
+            )
+        msg += "."
 
     return msg
 

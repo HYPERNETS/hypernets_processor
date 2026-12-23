@@ -433,6 +433,11 @@ class Average:
         vals = dataset[var].values
         flagged = DatasetUtil.get_flags_mask_or(dataset["quality_flag"], flags)
 
+        # averages of integers (e.g. digital numbers) are not integers
+        dtype_out = vals.dtype
+        if np.issubdtype(dtype_out, np.integer):
+            dtype_out = np.float32
+
         if corr:
             out = np.empty(
                 (
@@ -440,7 +445,7 @@ class Average:
                     len(dataset["wavelength"]),
                     len(dataset["wavelength"]),
                 ),
-                dtype=dataset[var].values.dtype,
+                dtype=dtype_out,
             )
             for i in range(len(series_id)):
                 ids = np.where(
@@ -451,7 +456,7 @@ class Average:
             out = np.mean(out, axis=0)
 
         elif vals.ndim == 1:
-            out = np.empty((len(series_id),), dtype=dataset[var].values.dtype)
+            out = np.empty((len(series_id),), dtype=dtype_out)
             if return_std:
                 out_std = np.empty((len(series_id),), dtype=np.float32)
                 n_valid = np.empty((len(series_id),), dtype=np.uint8)
@@ -474,7 +479,7 @@ class Average:
         else:
             out = np.empty(
                 (len(series_id), len(dataset["wavelength"])),
-                dtype=dataset[var].values.dtype,
+                dtype=dtype_out,
             )
             if return_std:
                 out_std = np.empty(

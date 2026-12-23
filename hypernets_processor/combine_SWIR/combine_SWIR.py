@@ -59,7 +59,10 @@ class CombineSWIR:
             dataset_l1b, dataset_l1b_swir, measurandstring
         )
         prop = punpy.MCPropagation(
-            self.context.get_config_value("mcsteps"), dtype="float32", MCdimlast=True
+            self.context.get_config_value("mcsteps"),
+            dtype="float32",
+            parallel_cores=0,
+            MCdimlast=True,
         )
         combine_function = self._measurement_function_factory(
             prop=prop, repeat_dims="series", yvariable=measurandstring
@@ -101,7 +104,7 @@ class CombineSWIR:
                 dataset_l1b["std_" + measurandstring].values,
                 dataset_l1b_swir["wavelength"].values,
                 dataset_l1b_swir["std_" + measurandstring].values,
-                1000,
+                self.context.get_config_value("combine_lim_wav"),
             )
         )
         dataset_l1b_comb["n_valid_scans"].values = dataset_l1b["n_valid_scans"].values

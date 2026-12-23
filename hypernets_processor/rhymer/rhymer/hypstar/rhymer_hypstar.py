@@ -169,7 +169,7 @@ class RhymerHypstar:
 
             equival_az = 0
             for i in sena_lu:
-                if np.in1d(np.round([i - 1, i, i + 1]), np.round(sena_lsky)).sum() >= 1:
+                if np.isin(np.round([i - 1, i, i + 1]), np.round(sena_lsky)).sum() >= 1:
                     equival_az = equival_az + 1
             if equival_az < 1:  # set to 1 not to nbrlu cause it is per series
                 if self.context.get_config_value("verbosity") > 2:
@@ -187,7 +187,7 @@ class RhymerHypstar:
             equival_zen = 0
             for i in senz_lu:
                 if (
-                    np.in1d(
+                    np.isin(
                         np.linspace(np.round(i) - 2, np.round(i) + 2, 5),
                         np.round(senz_lsky),
                     ).sum()

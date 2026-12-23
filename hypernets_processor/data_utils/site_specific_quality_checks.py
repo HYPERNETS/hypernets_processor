@@ -544,7 +544,7 @@ class SiteSpecificQualityChecks:
                 dataset_l2b,
                 overwrite=True,
                 remove_vars_strings=self.context.get_config_value(
-                    "remove_vars_strings_L2"
+                    "remove_vars_strings_l2"
                 ),
             )
 

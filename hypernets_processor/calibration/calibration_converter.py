@@ -144,13 +144,13 @@ class CalibrationConverter:
             instrument_id
         )  # self.context.get_config_value("hypstar_cal_number"))
         hypstar_path = os.path.join(self.path_netcdf, hypstar)
-        name = "HYPERNETS_CAL_" + hypstar.upper() + "_RAD_v" + str(self.version) + ".nc"
+        name_rad = "HYPERNETS_CAL_" + hypstar.upper() + "_RAD_v" + str(self.version) + ".nc"
 
-        if os.path.exists(os.path.join(hypstar_path, name)):
-            calibration_data_rad = xarray.open_dataset(os.path.join(hypstar_path, name))
+        if os.path.exists(os.path.join(hypstar_path, name_rad)):
+            calibration_data_rad = xarray.open_dataset(os.path.join(hypstar_path, name_rad))
         else:
             raise IOError(
-                os.path.join(hypstar_path, name) + " calibration file does not exist"
+                os.path.join(hypstar_path, name_rad) + " calibration file does not exist"
             )
 
         name = "HYPERNETS_CAL_" + hypstar.upper() + "_IRR_v" + str(self.version) + ".nc"
@@ -170,7 +170,7 @@ class CalibrationConverter:
         )
         calibration_data_rad.attrs["site_id"] = site_id
         calibration_data_rad.attrs["instrument_id"] = instrument_id
-        calibration_data_rad.attrs["instrument_calibration_file_rad"] = name
+        calibration_data_rad.attrs["instrument_calibration_file_rad"] = name_rad
         calibration_data_rad.attrs["instrument_calibration_date_rad"] = str(convert_datetime(calibration_data_rad.calibrationdates.values).date())
         
 
@@ -183,20 +183,20 @@ class CalibrationConverter:
         calibration_data_irr.attrs["instrument_calibration_date_irr"] = str(convert_datetime(calibration_data_irr.calibrationdates.values).date())
 
         if self.context.get_config_value("network") == "l":
-            name = (
+            name_rad_swir = (
                     "HYPERNETS_CAL_"
                     + hypstar.upper()
                     + "_RAD_SWIR_v"
                     + str(self.version)
                     + ".nc"
             )
-            if os.path.exists(os.path.join(hypstar_path, name)):
+            if os.path.exists(os.path.join(hypstar_path, name_rad_swir)):
                 calibration_data_rad_swir = xarray.open_dataset(
-                    os.path.join(hypstar_path, name)
+                    os.path.join(hypstar_path, name_rad_swir)
                 )
             else:
                 raise IOError(
-                    os.path.join(hypstar_path, name)
+                    os.path.join(hypstar_path, name_rad_swir)
                     + " calibration file does not exist"
                 )
 
@@ -222,7 +222,7 @@ class CalibrationConverter:
             )
             calibration_data_rad_swir.attrs["site_id"] = site_id
             calibration_data_rad_swir.attrs["instrument_id"] = instrument_id
-            calibration_data_rad_swir.attrs["instrument_calibration_file_rad_swir"] = name
+            calibration_data_rad_swir.attrs["instrument_calibration_file_rad_swir"] = name_rad_swir
             calibration_data_rad_swir.attrs["instrument_calibration_date_rad_swir"] = str(convert_datetime(calibration_data_rad_swir.calibrationdates.values).date())
 
             calibration_data_irr_swir = self.interpolate_calibration_ds(

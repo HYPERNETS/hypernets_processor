@@ -688,6 +688,7 @@ class Plotting:
                     )
                 )[0]
                 if len(id_series) == 1:
+                    id_series = id_series[0]
                     if wavelength == "ndvi":
                         refl_2d[i, ii] = (
                             refl[id_865, id_series] - refl[id_665, id_series]
